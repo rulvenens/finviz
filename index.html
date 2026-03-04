@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stock Chart Viewer</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Bebas+Neue&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0c0f;
+    --panel: #111418;
+    --border: #1e2530;
+    --accent: #00d4aa;
+    --accent2: #ff6b35;
+    --text: #e8edf2;
+    --muted: #4a5568;
+    --input-bg: #161b22;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+    background-image: 
+      radial-gradient(ellipse at 20% 50%, rgba(0, 212, 170, 0.04) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 20%, rgba(255, 107, 53, 0.04) 0%, transparent 60%);
+  }
+
+  .container {
+    width: 100%;
+    max-width: 960px;
+  }
+
+  header {
+    margin-bottom: 2.5rem;
+    display: flex;
+    align-items: baseline;
+    gap: 1rem;
+  }
+
+  header h1 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2.8rem;
+    letter-spacing: 0.05em;
+    color: var(--text);
+    line-height: 1;
+  }
+
+  header .subtitle {
+    font-size: 0.7rem;
+    color: var(--muted);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+  }
+
+  .input-panel {
+    background: #1e2530;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 2rem;
+    margin-bottom: 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    flex-wrap: nowrap;
+  }
+
+  .input-label {
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .ticker-inputs {
+    display: flex;
+    gap: 0.4rem;
+    flex-shrink: 0;
+  }
+
+  .ticker-inputs input {
+    width: 58px;
+    height: 58px;
+    background: var(--input-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--accent);
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2.2rem;
+    text-align: center;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+    caret-color: var(--accent);
+  }
+
+  .ticker-inputs input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(0, 212, 170, 0.15);
+    background: #0d1f1b;
+  }
+
+  .ticker-inputs input::placeholder {
+    color: var(--muted);
+    opacity: 0.5;
+  }
+
+  .ticker-display {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.5rem;
+    letter-spacing: 0.1em;
+    color: var(--accent2);
+    padding: 0 0.5rem;
+    border-left: 2px solid var(--border);
+  }
+
+  .btn-group {
+    display: flex;
+    gap: 0.5rem;
+    flex-shrink: 0;
+    width: 100%;
+  }
+
+  .btn {
+    padding: 0.75rem 1.75rem;
+    background: var(--accent);
+    color: #0a0c0f;
+    border: none;
+    border-radius: 6px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: opacity 0.15s, transform 0.1s;
+    white-space: nowrap;
+  }
+
+  .btn:hover { opacity: 0.85; transform: translateY(-1px); }
+  .btn:active { transform: translateY(0); }
+
+  .btn-clear {
+    background: #cc2200;
+    color: #ffffff;
+    border: 1px solid #cc2200;
+  }
+
+  .btn-clear:hover {
+    opacity: 1;
+    background: #ff2200;
+    border-color: #ff2200;
+    color: #ffffff;
+  }
+
+  .chart-wrapper {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .chart-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .chart-ticker {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.4rem;
+    letter-spacing: 0.1em;
+    color: var(--accent);
+  }
+
+  .chart-meta {
+    font-size: 0.6rem;
+    color: var(--muted);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+  }
+
+  .chart-area {
+    padding: 1.5rem;
+    min-height: 360px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+
+  .chart-area img {
+    display: block;
+    max-width: 100%;
+    border-radius: 4px;
+  }
+
+  .placeholder {
+    text-align: center;
+    color: var(--muted);
+  }
+
+  .placeholder .icon {
+    font-size: 3rem;
+    margin-bottom: 1rem;
+    opacity: 0.3;
+  }
+
+  .placeholder p {
+    font-size: 0.75rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .error-msg {
+    color: var(--accent2);
+    font-size: 0.75rem;
+    text-align: center;
+    padding: 1rem;
+    display: none;
+  }
+
+  .loading {
+    position: absolute;
+    inset: 0;
+    background: rgba(10,12,15,0.7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    display: none;
+  }
+
+  .spinner {
+    width: 28px;
+    height: 28px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .url-box {
+    margin-top: 1rem;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .url-box-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.6rem 1rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--input-bg);
+  }
+
+  .url-box-label {
+    font-size: 1rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+
+  .copy-btn {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.3rem 0.8rem;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: border-color 0.15s, color 0.15s, background 0.15s;
+  }
+
+  .copy-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(0,212,170,0.06);
+  }
+
+  .copy-btn.copied {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(0,212,170,0.1);
+  }
+
+  .url-display {
+    padding: 0.9rem 1rem;
+    font-size: 0.6rem;
+    color: var(--muted);
+    word-break: break-all;
+    line-height: 1.8;
+    user-select: all;
+  }
+
+  .url-display span.highlight {
+    color: var(--accent);
+    font-weight: 600;
+    background: rgba(0,212,170,0.1);
+    padding: 0 2px;
+    border-radius: 2px;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1>Chart Viewer</h1>
+    <span class="subtitle">Finviz · Daily · Candlestick</span>
+  </header>
+
+  <div class="input-panel">
+    <button class="btn btn-clear" onclick="clearTicker()">Clear</button>
+    <span class="input-label">Ticker</span>
+    <div class="ticker-inputs">
+      <input type="text" maxlength="1" id="l1" placeholder="C" autocomplete="off" />
+      <input type="text" maxlength="1" id="l2" placeholder="V" autocomplete="off" />
+      <input type="text" maxlength="1" id="l3" placeholder="N" autocomplete="off" />
+      <input type="text" maxlength="1" id="l4" placeholder="A" autocomplete="off" />
+    </div>
+    <div class="btn-group">
+      <button class="btn" onclick="loadChart()">Load Chart</button>
+    </div>
+  </div>
+
+  <div class="chart-wrapper">
+    <div class="chart-header">
+      <span class="chart-ticker" id="chartLabel">—</span>
+      <span class="chart-meta">SMA 20 · 50 · 200 · Patterns</span>
+    </div>
+    <div class="chart-area" id="chartArea">
+      <div class="placeholder" id="placeholder">
+        <div class="icon">📈</div>
+        <p>Enter a ticker symbol above</p>
+      </div>
+      <img id="chartImg" style="display:none;" alt="Stock Chart" />
+      <div class="loading" id="loading"><div class="spinner"></div></div>
+    </div>
+    <div class="error-msg" id="errorMsg">Could not load chart. Check the ticker and try again.</div>
+  </div>
+
+  <div class="url-box" id="urlBox" style="display:none;">
+    <div class="url-box-header">
+      <span class="url-box-label">Generated URL</span>
+      <button class="copy-btn" id="copyBtn" onclick="copyUrl()">
+        <span id="copyIcon">⎘</span>
+        <span id="copyText">Copy</span>
+      </button>
+    </div>
+    <div class="url-display" id="urlDisplay"></div>
+  </div>
+</div>
+
+<script>
+  const inputs = [
+    document.getElementById('l1'),
+    document.getElementById('l2'),
+    document.getElementById('l3'),
+    document.getElementById('l4')
+  ];
+
+  const tickerDisplay = document.getElementById('tickerDisplay');
+
+  // Auto-advance between inputs
+  inputs.forEach((inp, i) => {
+    inp.addEventListener('input', () => {
+      inp.value = inp.value.replace(/[^a-zA-Z]/g, '').toUpperCase();
+      updateDisplay();
+      if (inp.value && i < 3) inputs[i + 1].focus();
+    });
+
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Backspace' && !inp.value && i > 0) {
+        inputs[i - 1].focus();
+      }
+      if (e.key === 'Enter') loadChart();
+    });
+  });
+
+  function getTicker() {
+    return inputs.map(i => i.value.toUpperCase()).join('');
+  }
+
+  function updateDisplay() {
+    const t = getTicker();
+    if (tickerDisplay) tickerDisplay.textContent = t.padEnd(4, "-").slice(0, 4) || "----";
+  }
+
+  function buildUrl(ticker) {
+    return `http://charts2-node.finviz.com/chart.ashx?cs=l&t=${ticker}&tf=d&s=linear&pm=0&am=0&ct=candle_stick&o[0][ot]=sma&o[0][op]=20&o[0][oc]=FF8F33C6&o[1][ot]=sma&o[1][op]=50&o[1][oc]=DCB3326D&o[2][ot]=sma&o[2][op]=200&o[2][oc]=DC32B363&o[3][ot]=patterns&o[3][op]=&o[3][oc]=000`;
+  }
+
+  function clearTicker() {
+    inputs.forEach(i => i.value = '');
+    if (tickerDisplay) tickerDisplay.textContent = "----";
+    inputs[0].focus();
+  }
+
+  function copyUrl() {
+    const ticker = getTicker();
+    if (!ticker) return;
+    const url = buildUrl(ticker);
+    navigator.clipboard.writeText(url).then(() => {
+      const btn = document.getElementById('copyBtn');
+      const text = document.getElementById('copyText');
+      const icon = document.getElementById('copyIcon');
+      btn.classList.add('copied');
+      text.textContent = 'Copied!';
+      icon.textContent = '✓';
+      setTimeout(() => {
+        btn.classList.remove('copied');
+        text.textContent = 'Copy';
+        icon.textContent = '⎘';
+      }, 2000);
+    });
+  }
+
+  function loadChart() {
+    const ticker = getTicker();
+    if (!ticker) return;
+
+    const url = buildUrl(ticker);
+    const img = document.getElementById('chartImg');
+    const placeholder = document.getElementById('placeholder');
+    const loading = document.getElementById('loading');
+    const errorMsg = document.getElementById('errorMsg');
+    const chartLabel = document.getElementById('chartLabel');
+    const urlDisplay = document.getElementById('urlDisplay');
+
+    placeholder.style.display = 'none';
+    img.style.display = 'none';
+    errorMsg.style.display = 'none';
+    loading.style.display = 'flex';
+
+    chartLabel.textContent = ticker;
+
+    // Highlight the ticker in the URL
+    const highlighted = url.replace(
+      `&t=${ticker}&`,
+      `&t=<span class="highlight">${ticker}</span>&`
+    );
+    urlDisplay.innerHTML = highlighted;
+    document.getElementById('urlBox').style.display = 'block';
+
+    const newImg = new Image();
+    newImg.onload = () => {
+      img.src = url;
+      img.style.display = 'block';
+      loading.style.display = 'none';
+    };
+    newImg.onerror = () => {
+      loading.style.display = 'none';
+      errorMsg.style.display = 'block';
+    };
+    newImg.src = url + '&_=' + Date.now(); // cache bust
+  }
+
+  // Load default on page open
+  window.addEventListener('load', () => {
+    inputs[0].value = 'C';
+    inputs[1].value = 'V';
+    inputs[2].value = 'N';
+    inputs[3].value = 'A';
+    updateDisplay();
+    loadChart();
+  });
+</script>
+</body>
+</html>
